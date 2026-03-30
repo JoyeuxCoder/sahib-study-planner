@@ -1,15 +1,19 @@
 import { createClient } from "@libsql/client";
+import bcrypt from "bcryptjs";
 
 const db = createClient({
   url: process.env.TURSO_DATABASE_URL || "file:local.db",
   authToken: process.env.TURSO_AUTH_TOKEN || undefined,
 });
 
+// Hardcoded password for Sahib
+const DEFAULT_PASSWORD = "Sahib!23";
+
 export async function initDb() {
   await db.batch([
     `CREATE TABLE IF NOT EXISTS user (
       id INTEGER PRIMARY KEY DEFAULT 1,
-      password_hash TEXT NOT NULL,
+      password_hash TEXT NOT NULL DEFAULT '',
       block_duration_minutes INTEGER DEFAULT 150,
       daily_block_count INTEGER DEFAULT 4,
       study_start_time TEXT DEFAULT '09:00',
@@ -43,6 +47,16 @@ export async function initDb() {
     )`,
     `INSERT OR IGNORE INTO streak (id, current, longest) VALUES (1, 0, 0)`,
   ]);
+
+  // Seed default user with hardcoded password if not exists
+  const existing = await db.execute("SELECT id FROM user WHERE id = 1");
+  if (existing.rows.length === 0) {
+    const hash = await bcrypt.hash(DEFAULT_PASSWORD, 10);
+    await db.execute({
+      sql: "INSERT INTO user (id, password_hash) VALUES (1, ?)",
+      args: [hash],
+    });
+  }
 }
 
 export default db;
