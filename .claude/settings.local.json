@@ -8,7 +8,8 @@
       "Bash(npm install:*)",
       "Bash(rm -rf \"C:/Users/dalvi/Desktop/Sahib Study Planner/src/app/fonts\")",
       "Bash(npx next:*)",
-      "Bash(npx tsc:*)"
+      "Bash(npx tsc:*)",
+      "Bash(node -e \":*)"
     ]
   }
 }

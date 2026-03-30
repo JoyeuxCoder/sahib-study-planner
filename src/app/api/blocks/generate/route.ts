@@ -103,7 +103,7 @@ export const POST = withAuth(async (req: NextRequest) => {
         .filter((a) => a.blocksPerDay > 0);
 
       // Cap total daily blocks at available slots
-      let totalDailyBlocks = dailyAllocations.reduce(
+      const totalDailyBlocks = dailyAllocations.reduce(
         (sum, a) => sum + a.blocksPerDay,
         0
       );
