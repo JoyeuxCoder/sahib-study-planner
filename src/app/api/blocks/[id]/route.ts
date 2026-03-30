@@ -42,6 +42,12 @@ export const PUT = withAuth(async (req: NextRequest) => {
     args.push(body.notes);
   }
 
+  // Handle subject swap
+  if (body.subject_id !== undefined) {
+    fields.push("subject_id = ?");
+    args.push(body.subject_id);
+  }
+
   if (fields.length === 0) {
     return NextResponse.json(
       { error: "No fields to update" },

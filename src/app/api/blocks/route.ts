@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { v4 as uuid } from "uuid";
 import db, { initDb } from "@/lib/db";
 import { withAuth } from "@/lib/middleware";
 
@@ -38,4 +39,24 @@ export const GET = withAuth(async (req: NextRequest) => {
     { error: "Provide ?date=YYYY-MM-DD or ?from=YYYY-MM-DD&to=YYYY-MM-DD" },
     { status: 400 }
   );
+});
+
+export const POST = withAuth(async (req: NextRequest) => {
+  await initDb();
+
+  const { subject_id, date, start_time, end_time } = await req.json();
+  if (!subject_id || !date || !start_time || !end_time) {
+    return NextResponse.json(
+      { error: "subject_id, date, start_time, and end_time are required" },
+      { status: 400 }
+    );
+  }
+
+  const id = uuid();
+  await db.execute({
+    sql: "INSERT INTO block (id, subject_id, date, start_time, end_time) VALUES (?, ?, ?, ?, ?)",
+    args: [id, subject_id, date, start_time, end_time],
+  });
+
+  return NextResponse.json({ id, subject_id, date, start_time, end_time, completed: 0 });
 });

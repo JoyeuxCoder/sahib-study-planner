@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import db, { initDb } from "@/lib/db";
 import { withAuth } from "@/lib/middleware";
 import { calculateRecommendedBlocks } from "@/lib/recommendations";
-import { generateDayBlocks } from "@/lib/schedule";
+import { generateDayBlocks, distributeWeeklyBlocks } from "@/lib/schedule";
 
 export const POST = withAuth(async (req: NextRequest) => {
   await initDb();
@@ -44,16 +44,22 @@ export const POST = withAuth(async (req: NextRequest) => {
   }));
 
   // Calculate recommended blocks per week per subject
-  const recommended = calculateRecommendedBlocks(
-    subjects,
-    totalWeeklyBlocks
-  );
+  const recommended = calculateRecommendedBlocks(subjects, totalWeeklyBlocks);
 
-  // Calculate effective weekly blocks per subject (recommended + manual adjustment)
+  // Calculate effective weekly blocks per subject
   const weeklyAllocations = subjects.map((s) => ({
     subjectId: s.id,
-    blocksPerWeek: Math.max(0, (recommended[s.id] || 0) + s.manual_block_adjustment),
+    blocksPerWeek: Math.max(
+      0,
+      (recommended[s.id] || 0) + s.manual_block_adjustment
+    ),
   }));
+
+  // Distribute across the week with maximum diversity per day
+  const weekDistribution = distributeWeeklyBlocks(
+    weeklyAllocations,
+    dailyBlockCount
+  );
 
   // Delete future incomplete blocks in the date range
   await db.execute({
@@ -61,7 +67,6 @@ export const POST = withAuth(async (req: NextRequest) => {
     args: [startDate, endDate],
   });
 
-  // Generate blocks day by day
   const config = {
     studyStartTime: user.study_start_time as string,
     blockDurationMinutes: user.block_duration_minutes as number,
@@ -74,6 +79,7 @@ export const POST = withAuth(async (req: NextRequest) => {
 
   while (current <= end) {
     const dateStr = current.toISOString().split("T")[0];
+    const dayOfWeek = current.getDay(); // 0=Sun ... 6=Sat
 
     // Check how many completed blocks already exist for this day
     const existingResult = await db.execute({
@@ -84,51 +90,33 @@ export const POST = withAuth(async (req: NextRequest) => {
     const slotsAvailable = dailyBlockCount - existingCompleted;
 
     if (slotsAvailable > 0) {
-      // Distribute weekly allocations into daily allocations
-      // Each subject gets blocksPerWeek / 7 per day, distributed round-robin
-      const dayOfWeek = current.getDay(); // 0=Sun, 1=Mon, ...
+      // Get the pre-distributed allocations for this day of the week
+      const dayAllocations = weekDistribution[dayOfWeek] || [];
 
-      const dailyAllocations = weeklyAllocations
-        .map((wa) => {
-          // Distribute blocks across the week: some days get ceil, some get floor
-          const basePerDay = Math.floor(wa.blocksPerWeek / 7);
-          const extraDays = wa.blocksPerWeek % 7;
-          // Give extra blocks to earlier days of the week
-          const blocksToday = basePerDay + (dayOfWeek < extraDays ? 1 : 0);
-          return {
-            subjectId: wa.subjectId,
-            blocksPerDay: blocksToday,
-          };
-        })
-        .filter((a) => a.blocksPerDay > 0);
-
-      // Cap total daily blocks at available slots
-      const totalDailyBlocks = dailyAllocations.reduce(
+      // Cap to available slots
+      const totalNeeded = dayAllocations.reduce(
         (sum, a) => sum + a.blocksPerDay,
         0
       );
-      if (totalDailyBlocks > slotsAvailable) {
-        // Scale down proportionally
-        const scale = slotsAvailable / totalDailyBlocks;
+      const capped = dayAllocations.map((a) => ({ ...a }));
+
+      if (totalNeeded > slotsAvailable) {
+        const scale = slotsAvailable / totalNeeded;
         let assigned = 0;
-        for (let i = 0; i < dailyAllocations.length; i++) {
-          if (i === dailyAllocations.length - 1) {
-            dailyAllocations[i].blocksPerDay = slotsAvailable - assigned;
+        for (let i = 0; i < capped.length; i++) {
+          if (i === capped.length - 1) {
+            capped[i].blocksPerDay = slotsAvailable - assigned;
           } else {
-            dailyAllocations[i].blocksPerDay = Math.round(
-              dailyAllocations[i].blocksPerDay * scale
-            );
-            assigned += dailyAllocations[i].blocksPerDay;
+            capped[i].blocksPerDay = Math.round(capped[i].blocksPerDay * scale);
+            assigned += capped[i].blocksPerDay;
           }
         }
       }
 
-      const filteredAllocations = dailyAllocations.filter(
-        (a) => a.blocksPerDay > 0
-      );
+      const filtered = capped.filter((a) => a.blocksPerDay > 0);
 
-      if (filteredAllocations.length > 0) {
-        const blocks = generateDayBlocks(dateStr, filteredAllocations, config);
+      if (filtered.length > 0) {
+        const blocks = generateDayBlocks(dateStr, filtered, config);
 
         for (const block of blocks) {
           await db.execute({

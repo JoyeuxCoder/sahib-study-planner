@@ -16,7 +16,13 @@
       "Bash(taskkill //F //IM node.exe)",
       "Bash(curl -s http://localhost:3000/api/auth/setup)",
       "Bash(curl -s -X POST http://localhost:3000/api/auth/login -H \"Content-Type: application/json\" -d '{\"\"password\"\":\"\"Sahib!23\"\"}')",
-      "Bash(curl -v -X POST http://localhost:3000/api/auth/login -H \"Content-Type: application/json\" -d '{\"\"\"\"password\"\"\"\":\"\"\"\"Sahib!23\"\"\"\"}')"
+      "Bash(curl -v -X POST http://localhost:3000/api/auth/login -H \"Content-Type: application/json\" -d '{\"\"\"\"password\"\"\"\":\"\"\"\"Sahib!23\"\"\"\"}')",
+      "Bash(gh auth:*)",
+      "Bash(gh repo:*)",
+      "Bash(turso --version)",
+      "Bash(npx vercel:*)",
+      "Bash(printf \"libsql://sahib-planner-joyeuxcoder.aws-eu-west-1.turso.io\")",
+      "Bash(printf \"eyJhbGciOiJFZERTQSIsInR5cCI6IkpXVCJ9.eyJhIjoicnciLCJpYXQiOjE3NzQ4NzgwMjQsImlkIjoiMDE5ZDNlZjktMzIwMS03NWQ5LThhNWEtMGQxNTAzMWZmNzcxIiwicmlkIjoiMTA1MDk2ODctOGJhOS00NDQzLTgxZjgtYTcyMWQzMmIxYmY5In0.M475AedFpUKysjLjAHVHhpDpMfV_L_YJMbukBU8DzZeiJ6Hizh4J4QpkAL_d3CJxxONlH_Zouo2fPchZWUZPCQ\")"
     ]
   }
 }
