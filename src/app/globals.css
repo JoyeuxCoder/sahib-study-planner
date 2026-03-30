@@ -1,0 +1,15 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: #fff0f5;
+  --foreground: #4a3040;
+}
+
+body {
+  color: var(--foreground);
+  background: linear-gradient(135deg, #fff0f5, #fce4ec);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  min-height: 100vh;
+}
